@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZanziFeast | Official M7 Recipes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .spice-bg { background-color: #fffaf5; }
+        .zanzibar-gradient { background: linear-gradient(135deg, #f97316 0%, #0d9488 100%); }
+        .active-tab { border-bottom: 3px solid #0d9488; color: #0d9488; font-weight: bold; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body class="spice-bg min-h-screen pb-20 font-sans">
+
+    <nav class="bg-white shadow-md p-4 sticky top-0 z-50 no-print">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-black text-teal-700 tracking-tighter">ZANZI<span class="text-orange-500">FEAST</span></h1>
+            <div id="nav-user" class="hidden flex items-center gap-4">
+                <span id="user-display" class="font-medium text-gray-700"></span>
+                <button onclick="logout()" class="text-xs bg-red-50 text-red-600 px-3 py-1 rounded hover:bg-red-100">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <section id="login-section" class="max-w-md mx-auto mt-20 p-8 bg-white rounded-2xl shadow-xl no-print">
+        <h2 class="text-2xl font-bold mb-6 text-center">Karibu</h2>
+        <div class="space-y-4">
+            <input type="text" id="username" placeholder="Username" class="w-full border p-3 rounded-lg outline-none focus:ring-2 focus:ring-teal-500">
+            <input type="password" id="password" placeholder="Password" class="w-full border p-3 rounded-lg outline-none focus:ring-2 focus:ring-teal-500">
+            <button onclick="handleLogin()" class="w-full zanzibar-gradient text-white font-bold py-3 rounded-lg shadow-lg">Login</button>
+        </div>
+    </section>
+
+    <main id="main-content" class="hidden max-w-5xl mx-auto px-4 mt-8">
+        
+        <div id="search-area" class="max-w-md mx-auto mb-8 no-print">
+            <input type="text" id="search-bar" onkeyup="handleSearch()" placeholder="Search recipes..." 
+                   class="w-full px-5 py-3 rounded-full border-2 border-orange-100 outline-none focus:border-teal-500 shadow-sm">
+        </div>
+
+        <div id="admin-panel" class="hidden mb-12 bg-white p-6 rounded-xl shadow-md border-t-4 border-orange-500 no-print">
+            <h2 class="text-xl font-bold mb-4">👨‍🍳 M7 Post Recipe</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <input type="text" id="recipe-title" placeholder="Recipe Title" class="border p-2 rounded">
+                <input type="text" id="recipe-img" placeholder="Image URL" class="border p-2 rounded">
+                <textarea id="recipe-ingredients" placeholder="Ingredients (comma separated)" class="border p-2 rounded md:col-span-2"></textarea>
+                <textarea id="recipe-steps" placeholder="Cooking steps" class="border p-2 rounded md:col-span-2"></textarea>
+                <button onclick="addRecipe()" class="bg-teal-600 text-white font-bold py-2 rounded md:col-span-2">Publish</button>
+            </div>
+        </div>
+
+        <div class="flex gap-6 mb-8 border-b overflow-x-auto no-print">
+            <button onclick="switchTab('all')" id="tab-all" class="pb-2 active-tab">All Recipes</button>
+            <button onclick="switchTab('likes')" id="tab-likes" class="pb-2 text-gray-500">My Likes ❤️</button>
+            <button onclick="switchTab('history')" id="tab-history" class="pb-2 text-gray-500">History 🕒</button>
+            <button id="feedback-tab-btn" onclick="switchTab('feedback')" class="hidden pb-2 text-gray-500">Comments 💬</button>
+        </div>
+
+        <div id="recipe-display" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 no-print"></div>
+
+        <div id="feedback-panel" class="hidden bg-white p-6 rounded-xl shadow no-print">
+            <h2 class="text-xl font-bold mb-6">User Messages</h2>
+            <div id="comments-list" class="space-y-4"></div>
+        </div>
+    </main>
+
+    <script>
+        let currentUser = null;
+        let recipes = JSON.parse(localStorage.getItem('zanzi_recipes')) || [
+            { id: 101, title: "Zanzibar Mix", image: "https://plus.unsplash.com/premium_photo-1694541743510-1869e6a00508?q=80&w=500", ingredients: ["Potato", "Flour"], steps: "Mix and boil.", likes: [] }
+        ];
+        let comments = JSON.parse(localStorage.getItem('zanzi_comments')) || [];
+        let history = JSON.parse(localStorage.getItem('zanzi_history')) || [];
+
+        function handleLogin() {
+            const user = document.getElementById('username').value.trim();
+            const pass = document.getElementById('password').value.trim();
+            if (user === "M7" && pass === "0plm9okn") currentUser = { name: "M7", role: "admin" };
+            else if (user !== "") currentUser = { name: user, role: "user" };
+            else return alert("Enter a username");
+
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('main-content').classList.remove('hidden');
+            document.getElementById('nav-user').classList.remove('hidden');
+            document.getElementById('user-display').innerText = `Hujambo, ${currentUser.name}`;
+
+            if (currentUser.role === 'admin') {
+                document.getElementById('admin-panel').classList.remove('hidden');
+                document.getElementById('feedback-tab-btn').classList.remove('hidden');
+            }
+            switchTab('all');
+        }
+
+        function addRecipe() {
+            const title = document.getElementById('recipe-title').value;
+            const img = document.getElementById('recipe-img').value;
+            const ing = document.getElementById('recipe-ingredients').value.split(',');
+            const steps = document.getElementById('recipe-steps').value;
+            recipes.push({ id: Date.now(), title, image: img, ingredients: ing, steps, likes: [] });
+            localStorage.setItem('zanzi_recipes', JSON.stringify(recipes));
+            renderRecipes('all');
+            alert("Recipe Added!");
+        }
+
+        function postComment(id, title) {
+            const input = document.getElementById(`msg-${id}`);
+            if(!input.value) return;
+            comments.push({ id: Date.now(), user: currentUser.name, recipe: title, text: input.value });
+            localStorage.setItem('zanzi_comments', JSON.stringify(comments));
+            input.value = '';
+            alert("Sent to M7!");
+        }
+
+        function deleteComment(commId) {
+            comments = comments.filter(c => c.id !== commId);
+            localStorage.setItem('zanzi_comments', JSON.stringify(comments));
+            renderComments();
+        }
+
+        function renderComments() {
+            const list = document.getElementById('comments-list');
+            const data = JSON.parse(localStorage.getItem('zanzi_comments')) || [];
+            list.innerHTML = data.length ? data.map(c => `
+                <div class="p-4 bg-gray-50 border rounded-lg flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-bold text-teal-600">${c.user} - ${c.recipe}</p>
+                        <p class="text-gray-700 mt-1">${c.text}</p>
+                    </div>
+                    <button onclick="deleteComment(${c.id})" class="text-red-500 text-xs font-bold bg-red-50 px-2 py-1 rounded">Delete</button>
+                </div>
+            `).join('') : '<p class="text-gray-400 italic">No messages.</p>';
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('button[id^="tab-"]').forEach(b => b.classList.remove('active-tab'));
+            document.getElementById(`tab-${tab}`).classList.add('active-tab');
+            document.getElementById('recipe-display').classList.toggle('hidden', tab === 'feedback');
+            document.getElementById('feedback-panel').classList.toggle('hidden', tab !== 'feedback');
+            if(tab === 'feedback') renderComments();
+            else renderRecipes(tab);
+        }
+
+        function renderRecipes(filter, filteredList = null) {
+            const display = document.getElementById('recipe-display');
+            display.innerHTML = '';
+            let list = filteredList || recipes;
+            if (filter === 'likes') list = recipes.filter(r => r.likes.includes(currentUser.name));
+            if (filter === 'history') list = history.map(id => recipes.find(r => r.id === id)).filter(Boolean);
+
+            list.forEach(r => {
+                const liked = r.likes.includes(currentUser.name);
+                display.innerHTML += `
+                    <div class="bg-white rounded-xl shadow p-4 border border-gray-100">
+                        <img src="${r.image}" onclick="trackHistory(${r.id})" class="h-44 w-full object-cover rounded-lg cursor-pointer mb-3">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="font-bold text-gray-800">${r.title}</h3>
+                            <div class="flex gap-2">
+                                <button onclick="printRecipe(${r.id})">🖨️</button>
+                                <button onclick="shareRecipe('${r.title}')">📤</button>
+                                <button onclick="toggleLike(${r.id})">${liked ? '❤️' : '🤍'}</button>
+                            </div>
+                        </div>
+                        <details class="text-xs text-gray-600 mb-3"><summary class="cursor-pointer font-bold">See Method</summary><p class="mt-2 bg-orange-50 p-2 rounded">${r.steps}</p></details>
+                        <div class="flex gap-1 pt-3 border-t">
+                            <input id="msg-${r.id}" type="text" placeholder="Message M7..." class="text-[10px] flex-1 bg-gray-50 border p-1 rounded outline-none">
+                            <button onclick="postComment(${r.id}, '${r.title}')" class="bg-teal-700 text-white px-2 py-1 rounded text-[10px]">Send</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function trackHistory(id) {
+            history = history.filter(hId => hId !== id);
+            history.unshift(id);
+            if(history.length > 6) history.pop();
+            localStorage.setItem('zanzi_history', JSON.stringify(history));
+        }
+
+        function toggleLike(id) {
+            const r = recipes.find(r => r.id === id);
+            liked = r.likes.includes(currentUser.name);
+            if(liked) r.likes = r.likes.filter(u => u !== currentUser.name);
+            else r.likes.push(currentUser.name);
+            localStorage.setItem('zanzi_recipes', JSON.stringify(recipes));
+            renderRecipes(document.querySelector('.active-tab').id.replace('tab-', ''));
+        }
+
+        function handleSearch() {
+            const q = document.getElementById('search-bar').value.toLowerCase();
+            const filtered = recipes.filter(r => r.title.toLowerCase().includes(q) || r.ingredients.some(i => i.toLowerCase().includes(q)));
+            renderRecipes('all', filtered);
+        }
+
+        function shareRecipe(t) { if(navigator.share) navigator.share({title: t, url: window.location.href}); else alert("Copied!"); }
+        
+        function printRecipe(id) {
+            const r = recipes.find(rec => rec.id === id);
+            const w = window.open();
+            w.document.write(`<h1>${r.title}</h1><p>${r.steps}</p>`);
+            w.print();
+        }
+
+        function logout() { location.reload(); }
+    </script>
+</body>
+</html>
